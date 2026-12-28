@@ -1,260 +1,136 @@
-<div align="center">
+<p align="center"><img src="./.github/assets/header.svg" width="100%" alt="Microservices DevOps lab. An e-commerce backend split into four Node.js services, taken from Docker Compose to Kubernetes and Amazon EKS."/></p>
 
-<h1>
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=28&pause=1000&color=3D7FFF&center=true&vCenter=true&width=700&lines=Microservices+DevOps+Project;Docker+%7C+CI%2FCD+%7C+Kubernetes+%7C+AWS+EKS;6+Months+of+Real+Practice" alt="Typing SVG" />
-</h1>
+<p align="center">
+  <a href="https://github.com/Yousefa7medmaher/microservices-devops-lab"><img src="./.github/assets/nav-lab.svg" height="31" alt="DevOps lab (you are here)"/></a>
+  <a href="https://github.com/Yousefa7medmaher/auth-service"><img src="./.github/assets/nav-auth.svg" height="31" alt="auth-service"/></a>
+  <a href="https://github.com/Yousefa7medmaher/product-service"><img src="./.github/assets/nav-product.svg" height="31" alt="product-service"/></a>
+  <a href="https://github.com/Yousefa7medmaher/cart-service"><img src="./.github/assets/nav-cart.svg" height="31" alt="cart-service"/></a>
+  <a href="https://github.com/Yousefa7medmaher/order-service"><img src="./.github/assets/nav-order.svg" height="31" alt="order-service"/></a>
+  <a href="https://github.com/Yousefa7medmaher/reusable-workflows"><img src="./.github/assets/nav-workflows.svg" height="31" alt="Workflows"/></a>
+</p>
 
-<p><i>Not just a project — 6+ months of real hands-on DevOps practice covering containerization, orchestration, networking, CI/CD, and production-grade patterns.</i></p>
+Six months of hands-on DevOps practice on one small shop. Every service has its own repository, database, Dockerfile, Kubernetes manifests and pipeline. This repository ties them together.
 
-</div>
+## <img src="./.github/assets/icon-services.svg" width="30" align="top" alt=""/> The repositories
 
----
+Pick a card to open its repository.
 
-## 📁 Project Structure — Multi-Repo
+<p align="center">
+  <a href="https://github.com/Yousefa7medmaher/auth-service"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-auth.svg" width="640"/><img src="./.github/assets/card-auth.svg" width="49%" alt="auth-service. Express 5, MongoDB, JWT. Register, login, Google sign-in, and the token check that the other services call."/></picture></a>
+  <a href="https://github.com/Yousefa7medmaher/product-service"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-product.svg" width="640"/><img src="./.github/assets/card-product.svg" width="49%" alt="product-service. Express 5, MongoDB, Redis. Catalogue, search, image upload to Cloudinary, and stock levels."/></picture></a>
+  <a href="https://github.com/Yousefa7medmaher/cart-service"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-cart.svg" width="640"/><img src="./.github/assets/card-cart.svg" width="49%" alt="cart-service. Express, MongoDB. One cart for each user. Checks stock with product-service first."/></picture></a>
+  <a href="https://github.com/Yousefa7medmaher/order-service"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-order.svg" width="640"/><img src="./.github/assets/card-order.svg" width="49%" alt="order-service. Express, MongoDB. Turns a cart into an order and tracks it until it is delivered."/></picture></a>
+  <a href="https://github.com/Yousefa7medmaher/reusable-workflows"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-workflows.svg" width="640"/><img src="./.github/assets/card-workflows.svg" width="49%" alt="reusable-workflows. GitHub Actions. The shared CI, image build, security scan and EKS deploy workflows."/></picture></a>
+  <a href="https://github.com/Yousefa7medmaher/AWS-SAA"><picture><source media="(max-width: 767px)" srcset="./.github/assets/card-saa.svg" width="640"/><img src="./.github/assets/card-saa.svg" width="49%" alt="AWS-SAA. Terraform, AWS. More AWS architectures as Terraform labs: VPC, ECS, Lambda and others."/></picture></a>
+</p>
 
-Each service lives in its own isolated repository. There's also a dedicated repo for reusable CD workflows and one for Terraform.
+## <img src="./.github/assets/icon-architecture.svg" width="30" align="top" alt=""/> Architecture
 
-```
-GitHub Organization
-│
-├── auth-service/               # github.com/Yousefa7medmaher/auth-service
-│   ├── .github/workflows/
-│   │   └── CI.yaml             # Build & push to ECR + triggers CD
-│   ├── k8s/                    # K8s manifests for this service
-│   ├── src/
-│   ├── config/
-│   ├── controllers/
-│   ├── models/
-│   ├── utils/
-│   ├── Dockerfile
-│   └── docker-compose.yaml
-│
-├── products-service/           # github.com/Yousefa7medmaher/products-service
-│   ├── .github/workflows/
-│   │   └── CI.yaml
-│   ├── k8s/
-│   ├── src/  controllers/  models/  routes/  services/  test/
-│   ├── Dockerfile
-│   └── docker-compose.yml
-│
-├── cart-service/               # github.com/Yousefa7medmaher/cart-service
-│   ├── .github/workflows/
-│   │   └── CI.yaml
-│   ├── k8s/
-│   ├── src/
-│   └── Dockerfile
-│
-├── order-service/              # github.com/Yousefa7medmaher/order-service
-│   ├── .github/workflows/
-│   │   └── CI.yaml
-│   ├── k8s/
-│   ├── src/
-│   └── Dockerfile
-│
-├── reusable-workflows/         # Shared CD logic — called by all services
-│   └── .github/workflows/
-│       └── cd-deploy-eks.yml
-│
-└── terraform/                  # EKS cluster provisioning
+<img src="./.github/assets/architecture.svg" width="100%" alt="How the services talk: product, cart and order send every token to auth-service to verify. Cart checks stock with product. Order reads the cart, then updates product stock. Each service has its own MongoDB, and product also uses a Redis cache."/>
+
+| Service | Port | Calls | Data |
+|---|---|---|---|
+| [auth-service](https://github.com/Yousefa7medmaher/auth-service) | 5000 | none | MongoDB |
+| [product-service](https://github.com/Yousefa7medmaher/product-service) | 3000 | auth | MongoDB, Redis |
+| [cart-service](https://github.com/Yousefa7medmaher/cart-service) | 3003 | auth, product | MongoDB |
+| [order-service](https://github.com/Yousefa7medmaher/order-service) | 3004 | auth, cart, product | MongoDB |
+
+## <img src="./.github/assets/icon-usage.svg" width="30" align="top" alt=""/> Run it locally
+
+The services are Git submodules, so clone with them included:
+
+```bash
+git clone --recurse-submodules https://github.com/Yousefa7medmaher/microservices-devops-lab.git
+cd microservices-devops-lab
 ```
 
----
-
-## 🐳 Docker — Multistage Best Practices
-
-Each service uses a **multistage Dockerfile** to keep production images lean and secure.
-
-| Practice | Reason |
-|---|---|
-| `node:20-alpine` base image | ~5MB vs ~900MB — faster push/pull |
-| Copy `package.json` first | Docker layer cache skips `npm install` if deps unchanged |
-| Multistage build | Final image has no dev dependencies or source code |
-| Non-root user `appuser` | Limits blast radius if container is compromised |
-| `npm ci` over `npm install` | Deterministic installs via `package-lock.json` |
-
----
-
-## 🔄 CI/CD — GitHub Actions + AWS ECR + EKS
-
-### CI — Per Service (each repo has its own `CI.yaml`)
-
-Every push to `main` in any service repo triggers:
-
-**Lint & Test → Build → Push to Amazon ECR**
-
-- Docker layer caching via GitHub Actions cache (`type=gha`)
-- Images tagged with the commit SHA
-- Pushes to a private ECR repository for that service
-- After a successful push, the CI calls the shared CD workflow
-
-### CD — Reusable Workflow (centralized in `reusable-workflows` repo)
-
-All services share a single reusable deploy workflow via `workflow_call`. Each service's CI calls it like this:
-
-```yaml
-# Inside each service's CI.yaml — after the build/push job
-uses: Yousefa7medmaher/reusable-workflows/.github/workflows/cd-deploy-eks.yml@main
-with:
-  image_tag: ${{ github.sha }}
-  environment: production
-  cluster_name: my-eks-cluster
-  namespace: micro-app
-  service_name: auth-service
-  repo_name: auth-service
-secrets: inherit
-```
-
-**What the CD workflow does:**
-
-1. Configures AWS credentials
-2. Installs `kubectl` and updates kubeconfig via `aws eks update-kubeconfig`
-3. Replaces `IMAGE_PLACEHOLDER` in k8s manifests with the real ECR image URI
-4. Applies manifests with `kubectl apply -f k8s/ -n $NAMESPACE`
-5. Verifies rollout with `kubectl rollout status`
-
----
-
-## ☁️ Infrastructure — Terraform + AWS EKS
-
-The EKS cluster is provisioned with Terraform. Kept minimal for free-tier usage:
-
-- Minimal node count and instance sizes to stay within free-tier limits
-- Resource requests and limits set on all pods to avoid over-scheduling
-- EBS CSI driver enabled for persistent volumes (MongoDB)
-- Metrics server deployed for resource visibility
-
-**Allocatable resources per node:**
-
-![Allocatable Resources](./images/allocatableResourceson-nodes.png)
-
-**Pod CPU & memory usage:**
-
-![Pod Resources](./images/pod-resources-cpu-memory.png)
-
----
-
-## ☸️ Kubernetes — What's Covered
-
-| Topic | Details |
-|---|---|
-| Deployments | Replicas, rolling updates, resource limits |
-| Health Probes | `/health` (liveness) + `/ready` (readiness) on every service |
-| ConfigMaps & Secrets | Externalized config, base64-encoded secrets |
-| Services | ClusterIP (internal) · LoadBalancer (external/production) |
-| StatefulSet | MongoDB with persistent volume claims |
-| Ingress | Manifest ready, not yet applied in current deployment |
-
-### Health & Readiness Endpoints
-
-Every service exposes `/health` and `/ready`. Verified via port-forward locally and via the LoadBalancer externally.
-
-**Port-forward test (local):**
-
-![Port Forwarding](./images/port-forwarding-auth-service.png)
-
-![Health Check via Port Forward](./images/check-status-auth-service-port-forwarding.png)
-
-**LoadBalancer test (production):**
-
-![All Services + LB Health Check](./images/showallsvcandtesthealthandreadyendpoints.png)
-
-![LB Test](./images/lb-test.png)
-
-### LoadBalancer — Production Access
-
-Using `type: LoadBalancer` instead of Ingress for now (Ingress manifest is ready but not yet applied). The `auth-svc` LoadBalancer is provisioned on AWS ELB automatically.
-
-**Service + endpoints verification:**
-
-![Check Endpoints](./images/check-endpoints-toensurelb-is-shows.png)
-
-### All Pods Running
-
-![All Pods Running](./images/check-allpods-isRunning.png)
-
----
-
-## 🌐 Networking Overview
-
-```
-External Traffic
-      │
-      ▼
-┌──────────────────┐
-│ AWS LoadBalancer │  ← ELB provisioned per service (production)
-└────────┬─────────┘
-         │
-         ▼
-┌────────────────────────────────────────┐
-│           EKS Cluster (micro-app ns)   │
-│  auth-service (x4 pods)                │
-│       └──ClusterIP──► mongo-auth       │
-└────────────────────────────────────────┘
-```
-
-> Ingress + path-based routing is the next step — manifest already exists.
-
----
-
-## 🐙 Docker Compose — Local Development
+Add a `.env` file to each service folder (the variables are listed in each service README), then start everything:
 
 ```bash
 docker compose up --build
+curl http://localhost:5000/health
 ```
 
-| Service | Local Port |
+## <img src="./.github/assets/icon-cicd.svg" width="30" align="top" alt=""/> CI/CD
+
+<img src="./.github/assets/pipeline.svg" width="100%" alt="How a commit ships: push to the service repository, lint and test, security scan, build the image and push it to Amazon ECR, then deploy with a workflow that is started by hand."/>
+
+Each service keeps a short caller file. The logic lives in [reusable-workflows](https://github.com/Yousefa7medmaher/reusable-workflows):
+
+| Workflow | What it does |
 |---|---|
-| auth-service | 3001 |
-| cart-service | 3002 |
-| order-service | 3003 |
-| products-service | 3004 |
-| MongoDB | 27017 |
+| [`node-ci.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/node-ci.yml) | Installs, lints and tests |
+| [`security-scan.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/security-scan.yml) | Looks for secrets and checks the workflow files |
+| [`docker-build.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/docker-build.yml) | Builds the image and pushes it to Amazon ECR |
+| [`deploy-eks.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/deploy-eks.yml) | Applies the `k8s/` manifests and waits for the rollout |
 
----
+Deploying is a manual step: `CD.yaml` in auth-service takes an image tag, a cluster and an environment, then calls `deploy-eks.yml`.
 
-## 📊 Services Overview
+## <img src="./.github/assets/icon-docker.svg" width="30" align="top" alt=""/> Docker
 
-| Service | Port | ECR Repo |
-|---|---|---|
-| `auth-service` | 5000 | `<account>.dkr.ecr.us-east-1.amazonaws.com/auth-service` |
-| `cart-service` | 3002 | `<account>.dkr.ecr.us-east-1.amazonaws.com/cart-service` |
-| `order-service` | 3003 | `<account>.dkr.ecr.us-east-1.amazonaws.com/order-service` |
-| `products-service` | 3004 | `<account>.dkr.ecr.us-east-1.amazonaws.com/products-service` |
+| Practice | Why |
+|---|---|
+| Copy `package*.json` before the source | Dependencies are reinstalled only when they change |
+| Multistage builds in product, cart and order | The build stage stays out of the final image |
+| Non-root `appuser` | Less damage if a container is compromised |
 
----
+## <img src="./.github/assets/icon-kubernetes.svg" width="30" align="top" alt=""/> Kubernetes
 
-## 🗺️ Roadmap — What's Next
+| Topic | In the manifests |
+|---|---|
+| Deployments | Replicas and rolling updates |
+| Health probes | `/health` for liveness and `/ready` for readiness on every service |
+| ConfigMaps and Secrets | Settings kept out of the image |
+| Services | ClusterIP inside the cluster, LoadBalancer outside |
+| StatefulSet | MongoDB with persistent volume claims |
 
-### ☁️ Infrastructure
-- [x] Deploy to AWS EKS
-- [x] Provision cluster with Terraform
+## <img src="./.github/assets/icon-cloud.svg" width="30" align="top" alt=""/> Running on Amazon EKS
+
+auth-service and its MongoDB running on a two-node EKS cluster, with the EBS CSI driver and metrics server installed.
+
+**All pods running**
+
+![kubectl get pods showing four auth-service pods and MongoDB running](./images/check-allpods-isRunning.png)
+
+**Reached through the AWS load balancer**
+
+![Health and ready checks answered through the load balancer address](./images/lb-test.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**Load balancer and endpoints**
+
+![Services and endpoints in the micro-app namespace](./images/check-endpoints-toensurelb-is-shows.png)
+
+**CPU and memory in use**
+
+![kubectl top output for nodes and pods](./images/pod-resources-cpu-memory.png)
+
+**Port forwarding from a laptop**
+
+![kubectl port-forward to auth-service](./images/port-forwarding-auth-service.png)
+
+**cart-service on minikube**
+
+![cart-service answering its health check on minikube](./images/cart.png)
+
+**product-service on minikube**
+
+![product-service starting and answering on minikube](./images/product.png)
+
+</details>
+
+## <img src="./.github/assets/icon-roadmap.svg" width="30" align="top" alt=""/> Roadmap
+
+- [x] Deploy to Amazon EKS
+- [x] Build and push images to ECR from GitHub Actions
+- [x] Shared deploy workflow for EKS
 - [ ] Ingress controller with path-based routing
-- [ ] Multi-environment support (staging / prod)
+- [ ] Separate staging and production environments
+- [ ] Secrets in HashiCorp Vault
+- [ ] Prometheus, Grafana and a Horizontal Pod Autoscaler
 
-### 🔧 CI/CD
-- [x] GitHub Actions — CI push to ECR
-- [x] GitHub Actions — CD deploy to EKS (reusable workflow)
-- [ ] Migrate to Jenkins self-hosted
+## <img src="./.github/assets/icon-people.svg" width="30" align="top" alt=""/> Author
 
-### 🔐 Secrets
-- [ ] HashiCorp Vault integration
-- [ ] Replace K8s Secrets with Vault-backed secrets
-
-### 📈 Observability
-- [ ] Prometheus + Grafana
-- [ ] Horizontal Pod Autoscaler (HPA)
-
----
-
-## 👤 About
-
-**Joe Ahmed** — DevOps enthusiast documenting a real 6-month learning journey.
-
-> *"This repo isn't just a project — it's a living record of daily practice, real mistakes, and genuine growth in the DevOps field."*
-
-<div align="center">
-
-[![GitHub](https://img.shields.io/badge/GitHub-jooahmed-181717?style=for-the-badge&logo=github)](https://github.com/Yousefa7medmaher)
-[![Docker Hub](https://img.shields.io/badge/Docker%20Hub-jooahmed-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://hub.docker.com/repositories/yousef2005)
-
-</div>
+Built by [Yousef Ahmed Maher](https://github.com/Yousefa7medmaher). Images are on [Docker Hub](https://hub.docker.com/u/yousef2005).
