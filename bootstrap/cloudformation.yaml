@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  One-time setup for microservices-infra. Creates what Terraform itself needs
+  before its first run: a bucket for its state and a role for GitHub Actions.
+
+Parameters:
+  Project:
+    Type: String
+    Default: devops-lab
+  GitHubOwner:
+    Type: String
+    Default: Yousefa7medmaher
+  InfraRepo:
+    Type: String
+    Default: microservices-infra
+  CreateOidcProvider:
+    Description: An account can have only one GitHub OIDC provider. Say "true" only if it does not exist yet.
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+
+Conditions:
+  NeedsOidcProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NeedsOidcProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  StateBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${Project}-tfstate-${AWS::AccountId}"
+      VersioningConfiguration: { Status: Enabled }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  TerraformRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Project}-terraform"
+      MaxSessionDuration: 7200
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # Only jobs of this repository that run in the "dev" environment.
+          # Limit that environment to the main branch in the repository settings.
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${InfraRepo}:environment:dev"
+      Policies:
+        - PolicyName: terraform
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Regional services: only in this region
+              - Sid: LabRegionOnly
+                Effect: Allow
+                Action: ["ec2:*", "eks:*", "elasticloadbalancing:*", "autoscaling:*"]
+                Resource: "*"
+                Condition:
+                  StringEquals: { aws:RequestedRegion: !Ref AWS::Region }
+              # Named resources: only the ones that start with the project name
+              - Sid: LabRepositories
+                Effect: Allow
+                Action: ecr:*
+                Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${Project}/*"
+              - Sid: LabSecrets
+                Effect: Allow
+                Action: secretsmanager:*
+                Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${Project}/*"
+              - Sid: LabRoles
+                Effect: Allow
+                Action:
+                  - iam:*Role
+                  - iam:*RolePolicy
+                  - iam:*RolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:*Policy
+                  - iam:*PolicyVersion
+                  - iam:ListPolicyVersions
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Project}-*"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${Project}-*"
+              # ...but never this role itself
+              - Sid: NotItself
+                Effect: Deny
+                Action: ["iam:Put*", "iam:Attach*", "iam:Detach*", "iam:Update*", "iam:Delete*"]
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Project}-terraform"
+              - Sid: Lookups
+                Effect: Allow
+                Action:
+                  - iam:ListOpenIDConnectProviders
+                  - iam:GetOpenIDConnectProvider
+                  - iam:GetRole
+                  - iam:ListRoles
+                  - secretsmanager:ListSecrets
+                  - secretsmanager:GetRandomPassword
+                  - sts:GetCallerIdentity
+                Resource: "*"
+              - Sid: ServiceLinkedRoles
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    iam:AWSServiceName: [eks.amazonaws.com, eks-nodegroup.amazonaws.com, elasticloadbalancing.amazonaws.com, autoscaling.amazonaws.com]
+              - Sid: State
+                Effect: Allow
+                Action: ["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+                Resource:
+                  - !GetAtt StateBucket.Arn
+                  - !Sub "${StateBucket.Arn}/*"
+
+Outputs:
+  StateBucket:
+    Value: !Ref StateBucket
+  TerraformRoleArn:
+    Value: !GetAtt TerraformRole.Arn
