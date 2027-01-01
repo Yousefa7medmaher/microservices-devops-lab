@@ -7,12 +7,11 @@ COPY . .
 RUN npm run build
 
 # Stage 2: nginx serves them. No Node.js in the final image.
-# This variant already runs as a non-root user (uid 101).
-FROM nginxinc/nginx-unprivileged:stable-alpine
-# Security fixes that came out after this base image was built
-USER 0
-RUN apk upgrade --no-cache
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Alpine's own nginx package gets security fixes sooner than the ready-made nginx images.
+FROM alpine:3.24
+RUN apk upgrade --no-cache && apk add --no-cache nginx
+COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 USER 101
 EXPOSE 8080
+CMD ["nginx", "-e", "stderr", "-g", "daemon off;"]
