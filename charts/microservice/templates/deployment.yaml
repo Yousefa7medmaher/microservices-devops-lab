@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "ms.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicas }} # with autoscaling on, the HPA owns this number
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0 # a new pod must be ready before an old one goes
+      maxSurge: 1
+  selector:
+    matchLabels: {{- include "ms.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ms.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false # the shop never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.runAsUser }}
+        seccompProfile: { type: RuntimeDefault }
+      # Spread the replicas, so losing one node does not take the service down
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "ms.selector" . | nindent 14 }}
+      containers:
+        - name: app
+          image: "{{ with .Values.image.registry }}{{ . }}/{{ end }}{{ .Values.image.name | default .Release.Name }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: {{ .Values.port }} }
+          env:
+            - { name: PORT, value: {{ .Values.port | quote }} }
+            {{- range $name, $value := .Values.env }}
+            - { name: {{ $name }}, value: {{ $value | quote }} }
+            {{- end }}
+          {{- with .Values.secret.name }}
+          envFrom:
+            - secretRef: { name: {{ . }} }
+          {{- end }}
+          # Wait for the database before the liveness probe starts counting
+          startupProbe:
+            httpGet: { path: {{ .Values.probes.liveness }}, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: {{ .Values.probes.liveness }}, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: {{ .Values.probes.readiness }}, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          lifecycle:
+            preStop:
+              # Give the load balancer time to stop sending requests here
+              exec: { command: ["sleep", "10"] }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      terminationGracePeriodSeconds: 40
+      volumes:
+        - { name: tmp, emptyDir: {} }

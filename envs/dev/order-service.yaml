@@ -1,0 +1,17 @@
+image:
+  tag: bootstrap
+
+port: 3004
+
+env:
+  AUTH_SERVICE_URL: http://auth-service:5000
+  CART_SERVICE_URL: http://cart-service:3003/api/cart
+  PRODUCT_SERVICE_URL: http://product-service:3000/api/products
+
+secret:
+  name: order-service
+  awsKey: devops-lab/dev/order-service
+
+ingress:
+  path: /api/orders
+  order: 30

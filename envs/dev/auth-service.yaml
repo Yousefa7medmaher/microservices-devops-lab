@@ -1,0 +1,14 @@
+# CI changes this tag. Argo CD sees the commit and rolls out the new image.
+image:
+  tag: bootstrap
+
+port: 5000
+
+secret:
+  name: auth-service
+  awsKey: devops-lab/dev/auth-service
+
+ingress:
+  # /api is the shortest path, so it comes after the other three
+  path: /api
+  order: 40

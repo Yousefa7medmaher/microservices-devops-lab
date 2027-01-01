@@ -1,0 +1,48 @@
+# Defaults for every service. envs/<env>/<service>.yaml changes what differs.
+image:
+  registry: "" # Argo CD passes the ECR address
+  name: "" # default: the release name
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicas: 2
+port: 3000
+
+# Plain settings, as environment variables
+env: {}
+
+secret:
+  # A Kubernetes Secret whose keys become environment variables. Empty = none.
+  name: ""
+  # When set, External Secrets creates that Secret from this AWS Secrets Manager entry
+  awsKey: ""
+
+probes:
+  liveness: /health
+  readiness: /ready
+
+metrics:
+  enabled: true
+
+resources:
+  requests: { cpu: 50m, memory: 96Mi }
+  # No CPU limit: it slows a pod down even when the node is idle
+  limits: { memory: 256Mi }
+
+autoscaling:
+  enabled: true
+  min: 2
+  max: 4
+  cpuPercent: 70
+
+ingress:
+  enabled: false
+  className: alb
+  path: /
+  # Rules are checked in this order, so the longer path needs the lower number
+  order: 100
+  group: shop
+  # ACM certificate. With one, the site uses HTTPS and redirects HTTP to it.
+  certificateArn: ""
+
+runAsUser: 1000

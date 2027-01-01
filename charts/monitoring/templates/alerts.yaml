@@ -1,0 +1,37 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shop-alerts
+spec:
+  groups:
+    - name: shop
+      rules:
+        - alert: ServiceDown
+          expr: sum by (service) (up{namespace="shop"}) == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            # {{ "{{ }}" }} inside quotes is for Prometheus, so Helm must leave it alone
+            summary: '{{ "{{ $labels.service }}" }} has no running pod that answers Prometheus'
+        - alert: HighErrorRate
+          expr: |
+            sum by (service) (rate(http_request_duration_seconds_count{namespace="shop", status=~"5.."}[5m]))
+              / sum by (service) (rate(http_request_duration_seconds_count{namespace="shop"}[5m]))
+              > {{ .Values.errorRatio }}
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ "{{ $labels.service }}: {{ $value | humanizePercentage }}" }} of requests fail'
+        - alert: SlowResponses
+          expr: |
+            histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{namespace="shop"}[5m])))
+              > {{ .Values.p95Seconds }}
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ "{{ $labels.service }}: 5% of requests take longer than {{ $value | humanizeDuration }}" }}'
+        - alert: PodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="shop"}[15m]) > 3
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ "{{ $labels.pod }}" }} keeps restarting'

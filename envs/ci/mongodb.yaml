@@ -1,0 +1,3 @@
+storage:
+  className: standard # the class that kind ships with
+  size: 1Gi

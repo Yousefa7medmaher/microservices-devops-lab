@@ -1,0 +1,19 @@
+image:
+  tag: bootstrap
+
+port: 8080
+runAsUser: 101 # the nginx user
+
+probes:
+  readiness: /health
+
+metrics:
+  enabled: false # nginx serves files and has no /metrics page
+
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 64Mi }
+
+ingress:
+  path: /
+  order: 50

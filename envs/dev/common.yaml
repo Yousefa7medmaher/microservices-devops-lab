@@ -1,0 +1,6 @@
+# Settings that all services share in this environment
+ingress:
+  enabled: true
+  className: alb
+  # Paste an ACM certificate ARN here once you have a domain
+  certificateArn: ""

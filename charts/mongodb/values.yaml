@@ -1,0 +1,14 @@
+image: mongo:8.0
+
+storage:
+  size: 5Gi
+  className: gp3
+
+secret:
+  # Holds MONGO_INITDB_ROOT_USERNAME and MONGO_INITDB_ROOT_PASSWORD
+  name: ""
+  awsKey: ""
+
+resources:
+  requests: { cpu: 50m, memory: 256Mi }
+  limits: { memory: 512Mi }

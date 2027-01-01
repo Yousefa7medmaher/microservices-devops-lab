@@ -1,0 +1,16 @@
+image:
+  tag: bootstrap
+
+port: 3003
+
+env:
+  AUTH_SERVICE_URL: http://auth-service:5000
+  PRODUCT_SERVICE_URL: http://product-service:3000/api/products
+
+secret:
+  name: cart-service
+  awsKey: devops-lab/dev/cart-service
+
+ingress:
+  path: /api/cart
+  order: 20

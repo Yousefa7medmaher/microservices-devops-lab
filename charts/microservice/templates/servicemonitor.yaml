@@ -1,0 +1,13 @@
+{{- if .Values.metrics.enabled }}
+# Tells Prometheus to read /metrics from every pod of this service
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "ms.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "ms.selector" . | nindent 6 }}
+  endpoints:
+    - { port: http, path: /metrics, interval: 30s }
+{{- end }}

@@ -1,0 +1,37 @@
+{{- with .Values.ingress }}
+{{- if .enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $.Release.Name }}
+  labels: {{- include "ms.labels" $ | nindent 4 }}
+  {{- if eq .className "alb" }}
+  annotations:
+    # Every Ingress in this group shares one load balancer
+    alb.ingress.kubernetes.io/group.name: {{ .group }}
+    alb.ingress.kubernetes.io/group.order: {{ .order | quote }}
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip # straight to the pods, no NodePort
+    alb.ingress.kubernetes.io/healthcheck-path: {{ $.Values.probes.readiness }}
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=15
+    {{- if .certificateArn }}
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/certificate-arn: {{ .certificateArn }}
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    {{- else }}
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    {{- end }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .className }}
+  rules:
+    - http:
+        paths:
+          - path: {{ .path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}
+                port: { name: http }
+{{- end }}
+{{- end }}

@@ -1,0 +1,5 @@
+image: redis:8-alpine
+maxMemory: 64mb
+resources:
+  requests: { cpu: 25m, memory: 32Mi }
+  limits: { memory: 128Mi }

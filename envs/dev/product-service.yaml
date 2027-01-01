@@ -1,0 +1,16 @@
+image:
+  tag: bootstrap
+
+port: 3000
+
+env:
+  AUTH_SERVICE_URL: http://auth-service:5000
+  REDIS_URL: redis://redis:6379
+
+secret:
+  name: product-service
+  awsKey: devops-lab/dev/product-service
+
+ingress:
+  path: /api/products
+  order: 10

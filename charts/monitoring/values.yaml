@@ -1,0 +1,4 @@
+# Share of requests that may fail before an alert
+errorRatio: 0.05
+# Slowest acceptable response for 95% of requests, in seconds
+p95Seconds: 1

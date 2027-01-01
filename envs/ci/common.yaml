@@ -1,0 +1,15 @@
+# Used on top of envs/dev by the test cluster in CI (kind, on a GitHub runner).
+# There is no AWS there: local images, plain Secrets, and nginx instead of an ALB.
+image:
+  tag: ci
+  pullPolicy: Never
+
+autoscaling:
+  enabled: false
+replicas: 1
+
+secret:
+  awsKey: ""
+
+ingress:
+  className: nginx

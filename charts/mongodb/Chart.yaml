@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mongodb
+description: A single MongoDB with a disk, for one service
+type: application
+version: 1.0.0

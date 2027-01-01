@@ -1,0 +1,8 @@
+# Grafana's sidecar loads every ConfigMap that has this label
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shop-dashboard
+  labels: { grafana_dashboard: "1" }
+data:
+  shop.json: {{ .Files.Get "dashboards/shop.json" | toJson }}
