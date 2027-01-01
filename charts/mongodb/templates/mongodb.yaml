@@ -44,14 +44,15 @@ spec:
             - { name: mongo, containerPort: 27017 }
           envFrom:
             - secretRef: { name: {{ required "secret.name is required" .Values.secret.name }} }
-          startupProbe: &ping
+          startupProbe:
             exec: { command: [mongosh, --quiet, --eval, "db.adminCommand('ping').ok"] }
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 30
           readinessProbe:
-            <<: *ping
-            failureThreshold: 3
+            exec: { command: [mongosh, --quiet, --eval, "db.adminCommand('ping').ok"] }
+            periodSeconds: 10
+            timeoutSeconds: 10
           livenessProbe:
             tcpSocket: { port: mongo }
             periodSeconds: 20
