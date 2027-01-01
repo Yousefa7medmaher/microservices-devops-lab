@@ -10,7 +10,10 @@ check() {
     -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 }
 
-for chart in charts/* argocd/root; do helm lint --quiet "$chart" --set image.tag=x --set secret.name=x; done
+helm lint --quiet charts/microservice --set image.tag=x
+for chart in charts/mongodb charts/redis charts/platform charts/monitoring argocd/root; do
+  helm lint --quiet "$chart" --set secret.name=x
+done
 
 for service in auth-service product-service cart-service order-service frontend; do
   echo "== $service"

@@ -1,4 +1,4 @@
 apiVersion: v2
 name: root
-description: The "app of apps". Every Argo CD Application of the cluster comes from here.
+description: The app of apps. Every Argo CD Application of the cluster comes from here.
 version: 1.0.0

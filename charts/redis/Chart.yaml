@@ -1,5 +1,5 @@
 apiVersion: v2
 name: redis
-description: A Redis cache without a disk
+description: "A Redis cache without a disk"
 type: application
 version: 1.0.0

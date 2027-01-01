@@ -1,5 +1,5 @@
 apiVersion: v2
 name: monitoring
-description: Dashboard and alerts for the shop
+description: "Dashboard and alerts for the shop"
 type: application
 version: 1.0.0

@@ -1,5 +1,5 @@
 apiVersion: v2
 name: platform
-description: Cluster-wide settings: disk type, secret store, Grafana login
+description: "Cluster-wide settings: disk type, secret store, Grafana login"
 type: application
 version: 1.0.0
