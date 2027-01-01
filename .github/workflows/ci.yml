@@ -11,8 +11,69 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   security:
     uses: Yousefa7medmaher/reusable-workflows/.github/workflows/security-scan.yml@main
+
+  frontend:
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/node-ci.yml@main
+    with:
+      working-directory: frontend
+      node-version: "24"
+
+  # Starts all twelve containers and buys something
+  whole-shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - run: cp .env.example .env
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Buy something
+        run: node scripts/e2e.mjs
+        env:
+          BASE_URL: http://localhost:8080
+          ADMIN_EMAIL: admin@shop.local
+          ADMIN_PASSWORD: change_me
+      - name: Show what went wrong
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 40
+
+  image:
+    needs: [security, frontend, whole-shop]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/docker-build.yml@main
+    with:
+      context: frontend
+      image-name: devops-lab/frontend
+      registry: ecr
+      push: ${{ github.ref_name == 'main' && vars.AWS_ROLE_ARN != '' }}
+      aws-role-arn: ${{ vars.AWS_ROLE_ARN }}
+      environment: production
+      scan-image: true
+
+  # GitOps: write the new tag into the infra repository, Argo CD does the rest
+  deploy:
+    needs: image
+    if: github.ref_name == 'main' && github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: Yousefa7medmaher/microservices-infra
+          token: ${{ secrets.INFRA_REPO_TOKEN }}
+      - name: Write the new image tag
+        run: |
+          yq -i '.image.tag = strenv(GITHUB_SHA)' envs/dev/frontend.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: frontend ${GITHUB_SHA::7}" || exit 0
+          for _ in 1 2 3; do git pull --rebase && git push && exit 0; sleep 3; done
+          exit 1
