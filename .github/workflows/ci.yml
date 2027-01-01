@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Branch of microservices-devops-lab whose services are tested on the charts
+  APP_REF: platform-upgrade
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+      - run: terraform fmt -check -recursive
+        working-directory: terraform
+      - run: terraform init -backend=false && terraform validate
+        working-directory: terraform
+
+  charts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - name: Install kubeconform
+        run: curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | sudo tar -xz -C /usr/local/bin kubeconform
+      - name: Render and check every chart
+        run: scripts/check-charts.sh
+
+  # The real proof: the whole shop on a small Kubernetes cluster
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [charts]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: Yousefa7medmaher/microservices-devops-lab
+          ref: ${{ env.APP_REF }}
+          submodules: true
+          path: app
+      - uses: azure/setup-helm@v5
+      - uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: shop
+      - name: Deploy and test
+        run: scripts/test-on-kind.sh app
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide
+          kubectl get events -n shop --sort-by=.lastTimestamp | tail -40
+          for d in $(kubectl get deploy -n shop -o name); do echo "== $d"; kubectl logs -n shop "$d" --tail=30 || true; done

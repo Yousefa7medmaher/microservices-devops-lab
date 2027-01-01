@@ -1,0 +1,99 @@
+name: Terraform
+
+# Started by hand only: it creates things that cost money.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: plan only shows, apply creates, destroy removes everything
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      confirm:
+        description: To destroy, type the word destroy
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # lets AWS check who this job is, so no access keys are stored
+
+concurrency:
+  group: terraform-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_VAR_admin_principal_arns: ${{ vars.ADMIN_PRINCIPAL_ARNS || '[]' }}
+
+jobs:
+  run:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 90
+    steps:
+      - name: Check the confirmation
+        if: inputs.action == 'destroy' && inputs.confirm != 'destroy'
+        run: |
+          echo "::error::Type destroy in the confirm box to remove everything"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 7200
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - uses: azure/setup-helm@v5
+
+      - name: Init
+        working-directory: terraform
+        run: terraform init -backend-config="bucket=${{ vars.STATE_BUCKET }}"
+
+      - name: Plan
+        if: inputs.action != 'destroy'
+        working-directory: terraform
+        run: terraform plan -out=tfplan
+
+      - name: Apply
+        if: inputs.action == 'apply'
+        working-directory: terraform
+        run: terraform apply tfplan
+
+      - name: Connect kubectl
+        if: inputs.action != 'plan'
+        working-directory: terraform
+        run: aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)"
+
+      - name: Install Argo CD
+        if: inputs.action == 'apply'
+        run: scripts/install-argocd.sh
+
+      - name: Next step
+        if: inputs.action == 'apply'
+        working-directory: terraform
+        run: |
+          {
+            echo "Set this variable in each application repository:"
+            echo
+            echo "    AWS_ROLE_ARN = $(terraform output -raw image_push_role_arn)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove load balancer and disks
+        if: inputs.action == 'destroy'
+        run: scripts/before-destroy.sh
+
+      - name: Destroy
+        if: inputs.action == 'destroy'
+        working-directory: terraform
+        run: terraform destroy -auto-approve
