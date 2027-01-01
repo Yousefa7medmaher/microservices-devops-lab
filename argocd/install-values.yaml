@@ -1,0 +1,15 @@
+# Values for the argo-cd chart. scripts/install-argocd.sh uses them.
+dex: { enabled: false } # single sign-on is not used
+notifications: { enabled: false }
+
+configs:
+  cm:
+    # Argo CD reports the health of an Application only when told how.
+    # Without this, sync waves between Applications would not wait.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = { status = "Progressing", message = "" }
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        hs.message = obj.status.health.message or ""
+      end
+      return hs

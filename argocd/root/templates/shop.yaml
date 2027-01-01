@@ -1,0 +1,35 @@
+# Wave 3: databases and cache
+{{- range .Values.databases }}
+---
+{{ include "app.head" (dict "name" . "wave" 3 "namespace" "shop") }}
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.revision }}
+    path: charts/mongodb
+    helm:
+      valuesObject:
+        secret:
+          name: {{ . }}
+          awsKey: {{ $.Values.secretsPrefix }}/{{ . }}
+{{- end }}
+---
+{{ include "app.head" (dict "name" "redis" "wave" 3 "namespace" "shop") }}
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: charts/redis
+# Wave 4: the shop itself
+{{- range .Values.services }}
+---
+{{ include "app.head" (dict "name" . "wave" 4 "namespace" "shop") }}
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.revision }}
+    path: charts/microservice
+    helm:
+      valueFiles:
+        - ../../envs/{{ $.Values.environment }}/common.yaml
+        - ../../envs/{{ $.Values.environment }}/{{ . }}.yaml
+      parameters:
+        - { name: image.registry, value: {{ $.Values.imageRegistry }} }
+{{- end }}

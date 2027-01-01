@@ -1,0 +1,47 @@
+# Wave 0: the two controllers that the rest depends on
+{{ include "app.head" (dict "name" "aws-load-balancer-controller" "wave" 0 "namespace" "kube-system") }}
+  source:
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    targetRevision: {{ .Values.versions.loadBalancerController }}
+    helm:
+      valuesObject:
+        clusterName: {{ .Values.clusterName }}
+        region: {{ .Values.region }}
+        vpcId: {{ .Values.vpcId }}
+        replicaCount: 1
+        enableServiceMutatorWebhook: false # only Ingress is used here
+        serviceAccount:
+          name: aws-load-balancer-controller # Terraform linked this name to an IAM role
+  # The chart makes a new webhook certificate on each render. Keep the first one.
+  ignoreDifferences:
+    - kind: Secret
+      name: aws-load-balancer-tls
+      jsonPointers: [/data]
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[].clientConfig.caBundle']
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions: ['.webhooks[].clientConfig.caBundle']
+---
+{{ include "app.head" (dict "name" "external-secrets" "wave" 0 "namespace" "external-secrets") }}
+  source:
+    repoURL: https://charts.external-secrets.io
+    chart: external-secrets
+    targetRevision: {{ .Values.versions.externalSecrets }}
+    helm:
+      valuesObject:
+        serviceAccount:
+          name: external-secrets # Terraform linked this name to an IAM role
+---
+# Wave 1: disk type, secret store, Grafana login
+{{ include "app.head" (dict "name" "platform" "wave" 1 "namespace" "monitoring") }}
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: charts/platform
+    helm:
+      valuesObject:
+        region: {{ .Values.region }}
+        secretsPrefix: {{ .Values.secretsPrefix }}

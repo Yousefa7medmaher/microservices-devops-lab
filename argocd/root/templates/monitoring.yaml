@@ -1,0 +1,20 @@
+# Wave 2: Prometheus, Grafana, Alertmanager. It also brings the ServiceMonitor type.
+{{ include "app.head" (dict "name" "monitoring-stack" "wave" 2 "namespace" "monitoring") }}
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: {{ .Values.versions.monitoringStack }}
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $infra/envs/{{ .Values.environment }}/monitoring-stack.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.revision }}
+      ref: infra # lets the chart above read a file from this repository
+---
+# Wave 3: our own dashboard and alerts
+{{ include "app.head" (dict "name" "monitoring-config" "wave" 3 "namespace" "monitoring") }}
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: charts/monitoring

@@ -1,0 +1,18 @@
+repoURL: https://github.com/Yousefa7medmaher/microservices-infra
+revision: main
+environment: dev
+
+# Facts that only Terraform knows. scripts/install-argocd.sh fills them in.
+clusterName: ""
+region: ""
+vpcId: ""
+imageRegistry: ""
+secretsPrefix: ""
+
+versions:
+  loadBalancerController: 3.8.0
+  externalSecrets: 3.0.0
+  monitoringStack: 97.3.1
+
+services: [auth-service, product-service, cart-service, order-service, frontend]
+databases: [mongo-auth, mongo-product, mongo-cart, mongo-order]
