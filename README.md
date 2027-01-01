@@ -9,7 +9,7 @@
   <a href="https://github.com/Yousefa7medmaher/reusable-workflows"><img src="./.github/assets/nav-workflows.svg" height="31" alt="Workflows"/></a>
 </p>
 
-Six months of hands-on DevOps practice on one small shop. Every service has its own repository, database, Dockerfile, Kubernetes manifests and pipeline. This repository ties them together.
+Six months of hands-on DevOps practice on one small shop. Every service has its own repository, database, Dockerfile, Kubernetes manifests and pipeline. This repository holds the storefront and runs everything together. [microservices-infra](https://github.com/Yousefa7medmaher/microservices-infra) puts it on AWS.
 
 ## <img src="./.github/assets/icon-services.svg" width="30" align="top" alt=""/> The repositories
 
@@ -30,6 +30,7 @@ Pick a card to open its repository.
 
 | Service | Port | Calls | Data |
 |---|---|---|---|
+| [frontend](./frontend) | 8080 | the four services, through one address | none |
 | [auth-service](https://github.com/Yousefa7medmaher/auth-service) | 5000 | none | MongoDB |
 | [product-service](https://github.com/Yousefa7medmaher/product-service) | 3000 | auth | MongoDB, Redis |
 | [cart-service](https://github.com/Yousefa7medmaher/cart-service) | 3003 | auth, product | MongoDB |
@@ -42,51 +43,72 @@ The services are Git submodules, so clone with them included:
 ```bash
 git clone --recurse-submodules https://github.com/Yousefa7medmaher/microservices-devops-lab.git
 cd microservices-devops-lab
+cp .env.example .env      # then change the values
+docker compose up --build
 ```
 
-Add a `.env` file to each service folder (the variables are listed in each service README), then start everything:
+Open http://localhost:8080 and sign in with the admin from `.env`. Under **Manage shop** you can add the first product.
+
+Only the gateway has an open port. It sends each path to the right service, the same way the Ingress does on Kubernetes:
+
+| Path | Service |
+|---|---|
+| `/` | frontend |
+| `/api/products` | product-service |
+| `/api/cart` | cart-service |
+| `/api/orders` | order-service |
+| `/api` (the rest) | auth-service |
+
+To buy something automatically, as CI does:
 
 ```bash
-docker compose up --build
-curl http://localhost:5000/health
+ADMIN_EMAIL=admin@shop.local ADMIN_PASSWORD=<from .env> node scripts/e2e.mjs
 ```
 
 ## <img src="./.github/assets/icon-cicd.svg" width="30" align="top" alt=""/> CI/CD
 
-<img src="./.github/assets/pipeline.svg" width="100%" alt="How a commit ships: push to the service repository, lint and test, security scan, build the image and push it to Amazon ECR, then deploy with a workflow that is started by hand."/>
+```mermaid
+flowchart LR
+  P[push] --> T[lint, test, secret scan] --> B[build and scan the image] --> E[push to ECR]
+  E --> G[write the tag in microservices-infra] --> A[Argo CD rolls it out]
+```
 
-Each service keeps a short caller file. The logic lives in [reusable-workflows](https://github.com/Yousefa7medmaher/reusable-workflows):
+Each service keeps a short caller file. The shared logic lives in [reusable-workflows](https://github.com/Yousefa7medmaher/reusable-workflows):
 
 | Workflow | What it does |
 |---|---|
 | [`node-ci.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/node-ci.yml) | Installs, lints and tests |
 | [`security-scan.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/security-scan.yml) | Looks for secrets and checks the workflow files |
-| [`docker-build.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/docker-build.yml) | Builds the image and pushes it to Amazon ECR |
-| [`deploy-eks.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/deploy-eks.yml) | Applies the `k8s/` manifests and waits for the rollout |
+| [`docker-build.yml`](https://github.com/Yousefa7medmaher/reusable-workflows/blob/main/.github/workflows/docker-build.yml) | Builds and scans the image, and pushes it to Amazon ECR |
 
-Deploying is a manual step: `CD.yaml` in auth-service takes an image tag, a cluster and an environment, then calls `deploy-eks.yml`.
+CI in this repository also starts all the containers and buys something. Pipelines sign in to AWS with a short-lived role, so no access keys are stored.
 
 ## <img src="./.github/assets/icon-docker.svg" width="30" align="top" alt=""/> Docker
 
 | Practice | Why |
 |---|---|
 | Copy `package*.json` before the source | Dependencies are reinstalled only when they change |
-| Multistage builds in product, cart and order | The build stage stays out of the final image |
-| Non-root `appuser` | Less damage if a container is compromised |
+| Multistage builds | Build tools stay out of the final image |
+| Non-root user and a read-only disk | Less damage if a container is compromised |
+| `node` as the first process, not `npm` | It receives the stop signal and finishes open requests |
+| Health checks in Compose | Services start after their database answers |
 
 ## <img src="./.github/assets/icon-kubernetes.svg" width="30" align="top" alt=""/> Kubernetes
 
-| Topic | In the manifests |
+The manifests are Helm charts in [microservices-infra](https://github.com/Yousefa7medmaher/microservices-infra). One chart serves all five services. The `k8s/` folders in the service repositories are the older, hand-written version.
+
+| Topic | In the charts |
 |---|---|
-| Deployments | Replicas and rolling updates |
-| Health probes | `/health` for liveness and `/ready` for readiness on every service |
-| ConfigMaps and Secrets | Settings kept out of the image |
-| Services | ClusterIP inside the cluster, LoadBalancer outside |
-| StatefulSet | MongoDB with persistent volume claims |
+| Deployments | Rolling updates without downtime, autoscaling on CPU |
+| Health probes | `/health` for liveness and `/ready` for readiness |
+| Ingress | One load balancer, routed by path |
+| Secrets | Synced from AWS Secrets Manager |
+| StatefulSet | MongoDB with a persistent volume |
+| Monitoring | Prometheus reads `/metrics`, Grafana shows a dashboard |
 
 ## <img src="./.github/assets/icon-cloud.svg" width="30" align="top" alt=""/> Running on Amazon EKS
 
-auth-service and its MongoDB running on a two-node EKS cluster, with the EBS CSI driver and metrics server installed.
+From the first version of the lab: auth-service and its MongoDB running on a two-node EKS cluster, with the EBS CSI driver and metrics server installed.
 
 **All pods running**
 
@@ -125,11 +147,16 @@ auth-service and its MongoDB running on a two-node EKS cluster, with the EBS CSI
 
 - [x] Deploy to Amazon EKS
 - [x] Build and push images to ECR from GitHub Actions
-- [x] Shared deploy workflow for EKS
-- [ ] Ingress controller with path-based routing
+- [x] Storefront
+- [x] Ingress with path-based routing
+- [x] Infrastructure as code with Terraform
+- [x] GitOps with Argo CD
+- [x] Prometheus, Grafana and a Horizontal Pod Autoscaler
+- [x] Secrets outside Git, in AWS Secrets Manager
 - [ ] Separate staging and production environments
-- [ ] Secrets in HashiCorp Vault
-- [ ] Prometheus, Grafana and a Horizontal Pod Autoscaler
+- [ ] Domain and HTTPS
+- [ ] Alerts to Slack or email
+- [ ] Logs and traces in one place
 
 ## <img src="./.github/assets/icon-people.svg" width="30" align="top" alt=""/> Author
 
